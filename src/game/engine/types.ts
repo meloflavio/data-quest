@@ -1,4 +1,4 @@
-// ─── Core Data Types ──────────────────────────────────────────────────────────
+// ─── Primitives ───────────────────────────────────────────────────────────────
 
 export type Structure = 'queue' | 'stack';
 export type GameStatus = 'playing' | 'won' | 'lost';
@@ -15,65 +15,121 @@ export interface OutputEntry {
   correct: boolean;
 }
 
-// ─── Game State ───────────────────────────────────────────────────────────────
-// The player has:
-//   hand          → cards they can drag/click to push into the structure
-//   structureData → items currently inside the queue or stack
-//   outputBay     → items that have been dequeued/popped out (with correct flag)
-//   goal          → the desired output sequence, in order
-//
-// The challenge: figure out the right INPUT order so that when you
-//   dequeue/pop, items come out matching the goal.
-//   Queue (FIFO)  → enqueue IN the same order as the goal
-//   Stack (LIFO)  → push IN REVERSE order of the goal  ← this is the key insight!
-
-export interface GameState {
-  structure: Structure;
-  structureData: DataItem[];    // items currently in the data structure
-  hand: DataItem[];             // items the player can push/enqueue
-  outputBay: OutputEntry[];     // output history (dequeue/pop results)
-  goal: DataItem[];             // desired output sequence
-  correctOutputCount: number;   // how many goal items have been correctly output
-  score: number;
-  moves: number;
-  maxMoves?: number;
-  status: GameStatus;
-  feedback: Feedback;
-  lastOutputItem?: DataItem;    // for animation
-  timeElapsed: number;
-}
-
-// ─── Actions ──────────────────────────────────────────────────────────────────
-
-export type Action =
-  | { type: 'ENQUEUE_FROM_HAND'; itemId: string }  // Queue: hand → back
-  | { type: 'DEQUEUE_TO_OUTPUT' }                   // Queue: front → outputBay
-  | { type: 'PUSH_FROM_HAND'; itemId: string }      // Stack: hand → top
-  | { type: 'POP_TO_OUTPUT' }                       // Stack: top → outputBay
-  | { type: 'SET_FEEDBACK'; feedback: Feedback }
-  | { type: 'TICK' };
-
-// ─── Level ────────────────────────────────────────────────────────────────────
-
 export interface TutorialStep {
   message: string;
   highlight?: string;
 }
 
-export interface Level {
+// ─── Classic Mode ─────────────────────────────────────────────────────────────
+//
+// Player has a HAND of items → drags/clicks into a single queue or stack
+// → then dequeues/pops to match the goal output sequence.
+
+export interface GameState {
+  structure: Structure;
+  structureData: DataItem[];
+  hand: DataItem[];
+  outputBay: OutputEntry[];
+  goal: DataItem[];
+  correctOutputCount: number;
+  score: number;
+  moves: number;
+  maxMoves?: number;
+  status: GameStatus;
+  feedback: Feedback;
+  lastOutputItem?: DataItem;
+  timeElapsed: number;
+}
+
+export type Action =
+  | { type: 'ENQUEUE_FROM_HAND'; itemId: string }
+  | { type: 'DEQUEUE_TO_OUTPUT' }
+  | { type: 'PUSH_FROM_HAND'; itemId: string }
+  | { type: 'POP_TO_OUTPUT' }
+  | { type: 'SET_FEEDBACK'; feedback: Feedback }
+  | { type: 'TICK' };
+
+// ─── Sort Mode ────────────────────────────────────────────────────────────────
+//
+// Player has N structures (2–3) with items scattered across them.
+// Must TRANSFER items between structures following FIFO/LIFO rules
+// until one specific structure matches the goalOrder.
+//
+//   Transfer from STACK → takes the TOP  (LIFO)
+//   Transfer from QUEUE → takes the FRONT (FIFO)
+//   Transfer to   STACK → places on TOP
+//   Transfer to   QUEUE → places at BACK
+
+export interface SortStructure {
+  id: string;
+  type: Structure;
+  label: string;         // "A", "B", "C" or descriptive
+  items: DataItem[];     // current items; index 0 = top (stack) or front (queue)
+  isGoal: boolean;       // this is the target structure
+  role: 'source' | 'aux' | 'goal';
+}
+
+export interface SortGameState {
+  structures: SortStructure[];
+  goalStructureId: string;
+  goalOrder: DataItem[];       // desired final state of goal structure (index 0 = top/front)
+  optimalMoves: number;
+  moves: number;
+  maxMoves?: number;
+  score: number;
+  status: GameStatus;
+  feedback: Feedback;
+  selectedId: string | null;   // structure selected as transfer source
+  lastTransfer?: { fromId: string; toId: string; item: DataItem };
+  timeElapsed: number;
+}
+
+export type SortAction =
+  | { type: 'SORT_SELECT'; id: string }
+  | { type: 'SORT_DESELECT' }
+  | { type: 'SORT_TRANSFER'; fromId: string; toId: string }
+  | { type: 'SORT_SET_FEEDBACK'; feedback: Feedback }
+  | { type: 'TICK' };
+
+// ─── Level (discriminated union) ─────────────────────────────────────────────
+
+interface BaseLevelFields {
   id: string;
   name: string;
-  structure: Structure;
-  availableItems: DataItem[];   // items the player starts with in hand
-  goal: DataItem[];             // desired output order
   description: string;
-  hint?: string;                // strategy hint
+  hint?: string;
   maxMoves?: number;
   isTutorial?: boolean;
   tutorialSteps?: TutorialStep[];
 }
 
-// ─── Achievements ─────────────────────────────────────────────────────────────
+export interface ClassicLevel extends BaseLevelFields {
+  mode: 'classic';
+  structure: Structure;
+  availableItems: DataItem[];
+  goal: DataItem[];
+}
+
+export interface SortLevelStructure {
+  id: string;
+  type: Structure;
+  label: string;
+  initialItems: DataItem[];   // index 0 = top (stack) or front (queue)
+  isGoal: boolean;
+  role: 'source' | 'aux' | 'goal';
+}
+
+export interface SortLevel extends BaseLevelFields {
+  mode: 'sort';
+  sortStructures: SortLevelStructure[];
+  goalStructureId: string;
+  goalOrder: DataItem[];
+  optimalMoves: number;
+}
+
+export type Level = ClassicLevel | SortLevel;
+
+// ─── Achievements & Progress ──────────────────────────────────────────────────
 
 export interface Achievement {
   id: string;
@@ -83,8 +139,6 @@ export interface Achievement {
   unlocked: boolean;
   unlockedAt?: string;
 }
-
-// ─── Player Progress ──────────────────────────────────────────────────────────
 
 export interface PlayerProgress {
   completedLevels: string[];

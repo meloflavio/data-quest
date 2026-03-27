@@ -4,10 +4,16 @@ import {
   GameState,
   Action,
   Level,
+  ClassicLevel,
+  SortLevel,
+  SortGameState,
+  SortAction,
   Achievement,
   PlayerProgress,
+  SortStructure,
 } from '../game/engine/types';
 import { gameReducer } from '../game/engine/gameReducer';
+import { sortReducer } from '../game/engine/sortReducer';
 import { LEVELS } from '../game/levels';
 
 // ─── Default Achievements ─────────────────────────────────────────────────────
@@ -56,6 +62,20 @@ const DEFAULT_ACHIEVEMENTS: Achievement[] = [
     unlocked: false,
   },
   {
+    id: 'sort_solver',
+    name: 'Mestre Ordenador',
+    description: 'Complete uma fase do Modo Ordenar',
+    icon: '🔀',
+    unlocked: false,
+  },
+  {
+    id: 'sort_master',
+    name: 'Algoritmo Vivo',
+    description: 'Complete todas as fases do Modo Ordenar',
+    icon: '🧠',
+    unlocked: false,
+  },
+  {
     id: 'high_scorer',
     name: 'Pontuador Máximo',
     description: 'Acumule 200 pontos no total',
@@ -74,7 +94,11 @@ const DEFAULT_ACHIEVEMENTS: Achievement[] = [
 // ─── Store Interface ──────────────────────────────────────────────────────────
 
 interface GameStore {
+  // Classic mode
   gameState: GameState | null;
+  // Sort mode
+  sortGameState: SortGameState | null;
+  // Shared
   currentLevel: Level | null;
   currentPage: 'home' | 'game' | 'result';
   progress: PlayerProgress;
@@ -84,6 +108,7 @@ interface GameStore {
 
   startLevel: (level: Level) => void;
   dispatch: (action: Action) => void;
+  sortDispatch: (action: SortAction) => void;
   goToHome: () => void;
   goToResult: () => void;
   nextLevel: () => void;
@@ -95,7 +120,7 @@ interface GameStore {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function createInitialGameState(level: Level): GameState {
+function createInitialGameState(level: ClassicLevel): GameState {
   return {
     structure: level.structure,
     structureData: [],
@@ -108,6 +133,30 @@ function createInitialGameState(level: Level): GameState {
     maxMoves: level.maxMoves,
     status: 'playing',
     feedback: 'none',
+    timeElapsed: 0,
+  };
+}
+
+function createInitialSortGameState(level: SortLevel): SortGameState {
+  const structures: SortStructure[] = level.sortStructures.map((s) => ({
+    id: s.id,
+    type: s.type,
+    label: s.label,
+    items: s.initialItems.map((item) => ({ ...item })),
+    isGoal: s.isGoal,
+    role: s.role,
+  }));
+  return {
+    structures,
+    goalStructureId: level.goalStructureId,
+    goalOrder: level.goalOrder.map((item) => ({ ...item })),
+    optimalMoves: level.optimalMoves,
+    moves: 0,
+    maxMoves: level.maxMoves,
+    score: 0,
+    status: 'playing',
+    feedback: 'none',
+    selectedId: null,
     timeElapsed: 0,
   };
 }
@@ -136,12 +185,63 @@ function unlockAchievement(
   return { achievements: updated, unlocked: current ?? updated[idx] };
 }
 
+function checkAndUnlockAchievements(
+  ach: Achievement[],
+  newAchievement: Achievement | null,
+  params: {
+    currentLevel: Level;
+    score: number;
+    timeElapsed: number;
+    completedLevels: string[];
+    totalScore: number;
+    isSort: boolean;
+  }
+): { ach: Achievement[]; newAchievement: Achievement | null } {
+  let a = ach;
+  let na = newAchievement;
+
+  const unlock = (id: string) => {
+    if (!a.find((x) => x.id === id)?.unlocked) {
+      const r = unlockAchievement(a, id, na);
+      a = r.achievements;
+      na = r.unlocked;
+    }
+  };
+
+  unlock('first_win');
+
+  if (params.timeElapsed < 8) unlock('speed_demon');
+
+  if (!params.isSort) {
+    const cl = params.currentLevel as ClassicLevel;
+    const perfectScore = cl.goal.length * 10;
+    if (params.score >= perfectScore) unlock('perfect_score');
+    if (cl.structure === 'stack') unlock('stack_reverser');
+
+    const queueIds = LEVELS.filter((l) => l.mode === 'classic' && (l as ClassicLevel).structure === 'queue').map((l) => l.id);
+    if (queueIds.every((id) => params.completedLevels.includes(id))) unlock('queue_master');
+
+    const stackIds = LEVELS.filter((l) => l.mode === 'classic' && (l as ClassicLevel).structure === 'stack').map((l) => l.id);
+    if (stackIds.every((id) => params.completedLevels.includes(id))) unlock('stack_master');
+  } else {
+    unlock('sort_solver');
+    const sortIds = LEVELS.filter((l) => l.mode === 'sort').map((l) => l.id);
+    if (sortIds.every((id) => params.completedLevels.includes(id))) unlock('sort_master');
+  }
+
+  if (params.totalScore >= 200) unlock('high_scorer');
+  if (LEVELS.every((l) => params.completedLevels.includes(l.id))) unlock('all_levels');
+
+  return { ach: a, newAchievement: na };
+}
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 
 export const useGameStore = create<GameStore>()(
   persist(
     (set, get) => ({
       gameState: null,
+      sortGameState: null,
       currentLevel: null,
       currentPage: 'home',
       progress: createInitialProgress(),
@@ -151,20 +251,33 @@ export const useGameStore = create<GameStore>()(
 
       // ── Start a Level ──────────────────────────────────────────────────────
       startLevel: (level: Level) => {
-        set({
-          gameState: createInitialGameState(level),
-          currentLevel: level,
-          currentPage: 'game',
-          tutorialStep: 0,
-          isTutorialActive: !!(level.isTutorial && level.tutorialSteps?.length),
-          newAchievement: null,
-        });
+        if (level.mode === 'sort') {
+          set({
+            sortGameState: createInitialSortGameState(level as SortLevel),
+            gameState: null,
+            currentLevel: level,
+            currentPage: 'game',
+            tutorialStep: 0,
+            isTutorialActive: !!(level.isTutorial && level.tutorialSteps?.length),
+            newAchievement: null,
+          });
+        } else {
+          set({
+            gameState: createInitialGameState(level as ClassicLevel),
+            sortGameState: null,
+            currentLevel: level,
+            currentPage: 'game',
+            tutorialStep: 0,
+            isTutorialActive: !!(level.isTutorial && level.tutorialSteps?.length),
+            newAchievement: null,
+          });
+        }
       },
 
-      // ── Dispatch Game Action ───────────────────────────────────────────────
+      // ── Classic Dispatch ───────────────────────────────────────────────────
       dispatch: (action: Action) => {
         const { gameState, currentLevel, progress } = get();
-        if (!gameState || !currentLevel) return;
+        if (!gameState || !currentLevel || currentLevel.mode !== 'classic') return;
 
         const newState = gameReducer(gameState, action);
 
@@ -172,81 +285,69 @@ export const useGameStore = create<GameStore>()(
         let newAchievement: Achievement | null = null;
 
         if (newState.status === 'won' && gameState.status !== 'won') {
-          // Record completion
           if (!updatedProgress.completedLevels.includes(currentLevel.id)) {
-            updatedProgress.completedLevels = [
-              ...updatedProgress.completedLevels,
-              currentLevel.id,
-            ];
+            updatedProgress.completedLevels = [...updatedProgress.completedLevels, currentLevel.id];
           }
-          // Record best score
           const prev = updatedProgress.levelScores[currentLevel.id] ?? 0;
           if (newState.score > prev) {
-            updatedProgress.levelScores = {
-              ...updatedProgress.levelScores,
-              [currentLevel.id]: newState.score,
-            };
+            updatedProgress.levelScores = { ...updatedProgress.levelScores, [currentLevel.id]: newState.score };
           }
-          updatedProgress.totalScore = Object.values(updatedProgress.levelScores).reduce(
-            (a, b) => a + b,
-            0
-          );
+          updatedProgress.totalScore = Object.values(updatedProgress.levelScores).reduce((a, b) => a + b, 0);
           updatedProgress.lastPlayed = new Date().toISOString();
 
-          // ── Check achievements ──────────────────────────────────────────
-          let ach = [...updatedProgress.achievements];
-
-          if (!ach.find((a) => a.id === 'first_win')?.unlocked) {
-            const r = unlockAchievement(ach, 'first_win', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          const perfectScore = currentLevel.goal.length * 10;
-          if (newState.score >= perfectScore && !ach.find((a) => a.id === 'perfect_score')?.unlocked) {
-            const r = unlockAchievement(ach, 'perfect_score', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          if (newState.timeElapsed < 8 && !ach.find((a) => a.id === 'speed_demon')?.unlocked) {
-            const r = unlockAchievement(ach, 'speed_demon', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          if (currentLevel.structure === 'stack' && !ach.find((a) => a.id === 'stack_reverser')?.unlocked) {
-            const r = unlockAchievement(ach, 'stack_reverser', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          const queueIds = LEVELS.filter((l) => l.structure === 'queue').map((l) => l.id);
-          if (queueIds.every((id) => updatedProgress.completedLevels.includes(id)) && !ach.find((a) => a.id === 'queue_master')?.unlocked) {
-            const r = unlockAchievement(ach, 'queue_master', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          const stackIds = LEVELS.filter((l) => l.structure === 'stack').map((l) => l.id);
-          if (stackIds.every((id) => updatedProgress.completedLevels.includes(id)) && !ach.find((a) => a.id === 'stack_master')?.unlocked) {
-            const r = unlockAchievement(ach, 'stack_master', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          if (updatedProgress.totalScore >= 200 && !ach.find((a) => a.id === 'high_scorer')?.unlocked) {
-            const r = unlockAchievement(ach, 'high_scorer', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          if (LEVELS.every((l) => updatedProgress.completedLevels.includes(l.id)) && !ach.find((a) => a.id === 'all_levels')?.unlocked) {
-            const r = unlockAchievement(ach, 'all_levels', newAchievement);
-            ach = r.achievements; newAchievement = r.unlocked;
-          }
-
-          updatedProgress.achievements = ach;
+          const result = checkAndUnlockAchievements(updatedProgress.achievements, newAchievement, {
+            currentLevel,
+            score: newState.score,
+            timeElapsed: newState.timeElapsed,
+            completedLevels: updatedProgress.completedLevels,
+            totalScore: updatedProgress.totalScore,
+            isSort: false,
+          });
+          updatedProgress.achievements = result.ach;
+          newAchievement = result.newAchievement;
         }
 
         set({ gameState: newState, progress: updatedProgress, newAchievement });
       },
 
+      // ── Sort Dispatch ──────────────────────────────────────────────────────
+      sortDispatch: (action: SortAction) => {
+        const { sortGameState, currentLevel, progress } = get();
+        if (!sortGameState || !currentLevel || currentLevel.mode !== 'sort') return;
+
+        const newState = sortReducer(sortGameState, action);
+
+        let updatedProgress = { ...progress };
+        let newAchievement: Achievement | null = null;
+
+        if (newState.status === 'won' && sortGameState.status !== 'won') {
+          if (!updatedProgress.completedLevels.includes(currentLevel.id)) {
+            updatedProgress.completedLevels = [...updatedProgress.completedLevels, currentLevel.id];
+          }
+          const prev = updatedProgress.levelScores[currentLevel.id] ?? 0;
+          if (newState.score > prev) {
+            updatedProgress.levelScores = { ...updatedProgress.levelScores, [currentLevel.id]: newState.score };
+          }
+          updatedProgress.totalScore = Object.values(updatedProgress.levelScores).reduce((a, b) => a + b, 0);
+          updatedProgress.lastPlayed = new Date().toISOString();
+
+          const result = checkAndUnlockAchievements(updatedProgress.achievements, newAchievement, {
+            currentLevel,
+            score: newState.score,
+            timeElapsed: newState.timeElapsed,
+            completedLevels: updatedProgress.completedLevels,
+            totalScore: updatedProgress.totalScore,
+            isSort: true,
+          });
+          updatedProgress.achievements = result.ach;
+          newAchievement = result.newAchievement;
+        }
+
+        set({ sortGameState: newState, progress: updatedProgress, newAchievement });
+      },
+
       goToHome: () =>
-        set({ currentPage: 'home', gameState: null, currentLevel: null }),
+        set({ currentPage: 'home', gameState: null, sortGameState: null, currentLevel: null }),
 
       goToResult: () => set({ currentPage: 'result' }),
 
@@ -276,7 +377,7 @@ export const useGameStore = create<GameStore>()(
       resetProgress: () => set({ progress: createInitialProgress() }),
     }),
     {
-      name: 'dataquest-v2',
+      name: 'dataquest-v3',
       partialize: (state) => ({ progress: state.progress }),
     }
   )

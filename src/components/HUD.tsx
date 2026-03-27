@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
+import { ClassicLevel } from '../game/engine/types';
 
 interface HUDProps {
   timeElapsed: number;
@@ -7,7 +8,7 @@ interface HUDProps {
 
 export function HUD({ timeElapsed }: HUDProps) {
   const gameState = useGameStore((s) => s.gameState);
-  const currentLevel = useGameStore((s) => s.currentLevel);
+  const currentLevel = useGameStore((s) => s.currentLevel) as ClassicLevel | null;
 
   if (!gameState || !currentLevel) return null;
 

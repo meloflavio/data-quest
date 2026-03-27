@@ -3,7 +3,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { useGameStore } from '../store/gameStore';
 import { useGameEngine } from '../hooks/useGameEngine';
-import { DataItem } from '../game/engine/types';
+import { DataItem, ClassicLevel } from '../game/engine/types';
 
 // ─── Single Draggable Card ────────────────────────────────────────────────────
 
@@ -67,7 +67,7 @@ function HandCard({ item, isQueue, onClick, disabled }: HandCardProps) {
 
 export function HandItems() {
   const gameState = useGameStore((s) => s.gameState);
-  const currentLevel = useGameStore((s) => s.currentLevel);
+  const currentLevel = useGameStore((s) => s.currentLevel) as ClassicLevel | null;
   const { enqueueFromHand, pushFromHand } = useGameEngine();
 
   if (!gameState || !currentLevel) return null;

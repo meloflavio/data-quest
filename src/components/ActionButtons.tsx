@@ -1,11 +1,12 @@
 import React from 'react';
 import { useGameEngine } from '../hooks/useGameEngine';
 import { useGameStore } from '../store/gameStore';
+import { ClassicLevel } from '../game/engine/types';
 
 export function ActionButtons() {
   const { dequeueToOutput, popToOutput } = useGameEngine();
   const gameState = useGameStore((s) => s.gameState);
-  const currentLevel = useGameStore((s) => s.currentLevel);
+  const currentLevel = useGameStore((s) => s.currentLevel) as ClassicLevel | null;
   const restartLevel = useGameStore((s) => s.restartLevel);
 
   if (!gameState || !currentLevel) return null;

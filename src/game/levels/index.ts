@@ -1,4 +1,5 @@
-import { Level } from '../engine/types';
+import { Level, ClassicLevel } from '../engine/types';
+import { SORT_LEVELS } from './sortLevels';
 
 // ─── Levels ───────────────────────────────────────────────────────────────────
 //
@@ -11,10 +12,11 @@ import { Level } from '../engine/types';
 //
 // This creates real decision-making. Players must internalize FIFO vs LIFO.
 
-export const LEVELS: Level[] = [
+const CLASSIC_LEVELS: ClassicLevel[] = [
   // ── Tutorial: Queue ─────────────────────────────────────────────────────
   {
     id: 'tutorial-queue',
+    mode: 'classic',
     name: '🎓 Tutorial: Fila',
     structure: 'queue',
     isTutorial: true,
@@ -49,6 +51,7 @@ export const LEVELS: Level[] = [
   // ── Queue 1: Warm-up ─────────────────────────────────────────────────────
   {
     id: 'queue-1',
+    mode: 'classic',
     name: 'Fila Quente',
     structure: 'queue',
     description: 'Enfileire os números na ordem certa e retire todos.',
@@ -70,6 +73,7 @@ export const LEVELS: Level[] = [
   // ── Queue 2: Mixed hand — must pick correct order ────────────────────────
   {
     id: 'queue-2',
+    mode: 'classic',
     name: '🃏 Fila Embaralhada',
     structure: 'queue',
     description: 'Sua mão está embaralhada. Enfileire na ordem correta para o objetivo!',
@@ -91,6 +95,7 @@ export const LEVELS: Level[] = [
   // ── Queue 3: Partial enqueue then dequeue mid-way ────────────────────────
   {
     id: 'queue-3',
+    mode: 'classic',
     name: '⚡ Fila Interleave',
     structure: 'queue',
     description: 'Você pode enfileirar e retirar em qualquer ordem. Gerencie bem o fluxo!',
@@ -115,6 +120,7 @@ export const LEVELS: Level[] = [
   // ── Queue 4: Animals — 6 items to sort ──────────────────────────────────
   {
     id: 'queue-4',
+    mode: 'classic',
     name: '🦁 Safari Queue',
     structure: 'queue',
     description: '6 animais, ordem específica. Organize a fila certa!',
@@ -140,6 +146,7 @@ export const LEVELS: Level[] = [
   // ── Queue 5: Pressure — 7 items, move limit ──────────────────────────────
   {
     id: 'queue-5',
+    mode: 'classic',
     name: '🏦 Banco Lotado',
     structure: 'queue',
     description: '7 clientes, limite de movimentos! Cada ação conta.',
@@ -168,6 +175,7 @@ export const LEVELS: Level[] = [
   // ── Tutorial: Stack ──────────────────────────────────────────────────────
   {
     id: 'tutorial-stack',
+    mode: 'classic',
     name: '🎓 Tutorial: Pilha',
     structure: 'stack',
     isTutorial: true,
@@ -202,6 +210,7 @@ export const LEVELS: Level[] = [
   // ── Stack 1: Learn the reverse ────────────────────────────────────────────
   {
     id: 'stack-1',
+    mode: 'classic',
     name: 'Inversão Básica',
     structure: 'stack',
     description: 'Objetivo: 1, 2, 3. Mas você deve empurrar na ordem inversa!',
@@ -221,6 +230,7 @@ export const LEVELS: Level[] = [
   // ── Stack 2: Harder reverse with 5 items ─────────────────────────────────
   {
     id: 'stack-2',
+    mode: 'classic',
     name: '🌈 Torre Arco-Íris',
     structure: 'stack',
     description: 'Monte a torre para que as cores saiam na ordem certa.',
@@ -244,6 +254,7 @@ export const LEVELS: Level[] = [
   // ── Stack 3: Pressure — move limit ───────────────────────────────────────
   {
     id: 'stack-3',
+    mode: 'classic',
     name: '⚡ Pilha Veloz',
     structure: 'stack',
     description: 'Limite de movimentos! Planeje antes de empurrar.',
@@ -266,6 +277,7 @@ export const LEVELS: Level[] = [
   // ── Stack 4: Non-sequential — must choose wisely ─────────────────────────
   {
     id: 'stack-4',
+    mode: 'classic',
     name: '🏺 Escavação',
     structure: 'stack',
     description: 'Os artefatos têm valor, a saída não é sequencial. Planeje a pilha!',
@@ -289,6 +301,7 @@ export const LEVELS: Level[] = [
   // ── Stack 5: Boss level — 7 items + move limit ───────────────────────────
   {
     id: 'stack-5',
+    mode: 'classic',
     name: '🌑 Desafio Lunar',
     structure: 'stack',
     description: '7 fases lunares, limite de movimentos. O teste definitivo de LIFO!',
@@ -314,6 +327,10 @@ export const LEVELS: Level[] = [
     ],
   },
 ];
+
+// ─── Combined Levels ──────────────────────────────────────────────────────────
+
+export const LEVELS: Level[] = [...CLASSIC_LEVELS, ...SORT_LEVELS];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

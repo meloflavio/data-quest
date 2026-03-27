@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { DndContext, DragEndEvent, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useGameStore } from '../store/gameStore';
 import { useGameEngine } from '../hooks/useGameEngine';
+import { ClassicLevel } from '../game/engine/types';
 import { useTimer } from '../hooks/useTimer';
 import { HUD } from './HUD';
 import { StructureRenderer } from './StructureRenderer';
@@ -15,7 +16,7 @@ import { AchievementToast } from './AchievementToast';
 
 export function GameBoard() {
   const gameState = useGameStore((s) => s.gameState);
-  const currentLevel = useGameStore((s) => s.currentLevel);
+  const currentLevel = useGameStore((s) => s.currentLevel) as ClassicLevel | null;
   const goToHome = useGameStore((s) => s.goToHome);
   const goToResult = useGameStore((s) => s.goToResult);
   const restartLevel = useGameStore((s) => s.restartLevel);

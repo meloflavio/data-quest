@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { ClassicLevel } from '../game/engine/types';
 
 export function GoalPanel() {
   const gameState = useGameStore((s) => s.gameState);
-  const currentLevel = useGameStore((s) => s.currentLevel);
+  const currentLevel = useGameStore((s) => s.currentLevel) as ClassicLevel | null;
+
+  const [hintVisible, setHintVisible] = useState(false);
 
   if (!gameState || !currentLevel) return null;
 
@@ -57,14 +60,30 @@ export function GoalPanel() {
         })}
       </div>
 
-      {/* Hint */}
+      {/* Hint — click to reveal */}
       {currentLevel.hint && (
-        <div className={`text-xs p-2.5 rounded-xl leading-relaxed ${
-          isQueue
-            ? 'bg-blue-500/10 border border-blue-500/20 text-blue-300'
-            : 'bg-purple-500/10 border border-purple-500/20 text-purple-300'
-        }`}>
-          {currentLevel.hint}
+        <div>
+          <button
+            onClick={() => setHintVisible((v) => !v)}
+            className={`w-full text-left text-xs px-2.5 py-2 rounded-xl border transition-all flex items-center gap-2 ${
+              isQueue
+                ? 'border-blue-500/20 text-blue-400 hover:bg-blue-500/10'
+                : 'border-purple-500/20 text-purple-400 hover:bg-purple-500/10'
+            }`}
+          >
+            <span>{hintVisible ? '🙈' : '💡'}</span>
+            <span className="font-semibold">{hintVisible ? 'Esconder dica' : 'Ver dica'}</span>
+            <span className={`ml-auto transition-transform duration-200 ${hintVisible ? 'rotate-180' : ''}`}>▾</span>
+          </button>
+          {hintVisible && (
+            <div className={`mt-1 text-xs p-2.5 rounded-xl leading-relaxed ${
+              isQueue
+                ? 'bg-blue-500/10 border border-blue-500/20 text-blue-300'
+                : 'bg-purple-500/10 border border-purple-500/20 text-purple-300'
+            }`}>
+              {currentLevel.hint}
+            </div>
+          )}
         </div>
       )}
     </div>

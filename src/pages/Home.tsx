@@ -5,6 +5,12 @@ import { LEVELS } from '../game/levels';
 
 type Tab = 'levels' | 'achievements';
 
+// Dev mode: add ?dev to the URL (e.g. http://localhost:5173/?dev)
+// This unlocks all levels so you can test any phase without completing previous ones.
+const DEV_MODE = typeof window !== 'undefined'
+  ? new URLSearchParams(window.location.search).has('dev')
+  : false;
+
 export function Home() {
   const startLevel = useGameStore((s) => s.startLevel);
   const progress = useGameStore((s) => s.progress);
@@ -26,6 +32,13 @@ export function Home() {
       {/* ── Hero ───────────────────────────────────────────────────────────── */}
       <div className="bg-gradient-to-b from-gray-800 to-gray-900 pt-12 pb-10 px-4">
         <div className="max-w-4xl mx-auto text-center">
+          {/* Dev Mode badge */}
+          {DEV_MODE && (
+            <div className="inline-flex items-center gap-2 mb-4 px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-xs font-bold uppercase tracking-wider">
+              🔓 Dev Mode — todas as fases desbloqueadas
+            </div>
+          )}
+
           {/* Logo */}
           <div className="text-7xl mb-3 select-none">🎮</div>
           <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent mb-2">
@@ -119,7 +132,7 @@ export function Home() {
         </div>
 
         {/* ── Levels tab ── */}
-        {tab === 'levels' && <LevelSelector />}
+        {tab === 'levels' && <LevelSelector devMode={DEV_MODE} />}
 
         {/* ── Achievements tab ── */}
         {tab === 'achievements' && (
